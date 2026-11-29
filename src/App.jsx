@@ -137,7 +137,7 @@ export default function App() {
       );
       for (const k of keysToCheck) {
         const val = localStorage.getItem(k) || '';
-        if (/EV-100\d/i.test(val)) {
+        if (/EV-100\d|GranTurismo Folgore|Maserati/i.test(val)) {
           localStorage.removeItem(k);
         }
       }

@@ -4,9 +4,6 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF, Center } from '@react-three/drei';
 import { getSoCCategoryColor } from '../../data/initialData';
 
-// Preload the GLB so it starts downloading before the first render
-useGLTF.preload('/models/taycan.glb');
-
 /** React ErrorBoundary to catch useGLTF failures and fall back to procedural mesh. */
 class GLBErrorBoundary extends React.Component {
   constructor(props) {
@@ -470,38 +467,65 @@ function ProceduralTaycan({
   );
 }
 
-// ─── GLB Loader: real Porsche Taycan model ────────────────────────────────────
+// ─── Multi-GLB model map ──────────────────────────────────────────────────────
+/** Map a vehicle model name (lowercase) → the public GLB path to load. */
+const GLB_MAP = {
+  taycan:  '/models/taycan.glb',
+  porsche: '/models/taycan.glb',
+  emira:   '/models/lotus_emira.glb',
+  lotus:   '/models/lotus_emira.glb',
+  rimac:   '/models/rimac_nevera.glb',
+  nevera:  '/models/rimac_nevera.glb',
+  aspark:  '/models/aspark_owl.glb',
+  owl:     '/models/aspark_owl.glb',
+};
+
+// Preload all 4 GLBs so they start downloading before first render
+useGLTF.preload('/models/taycan.glb');
+useGLTF.preload('/models/lotus_emira.glb');
+useGLTF.preload('/models/rimac_nevera.glb');
+useGLTF.preload('/models/aspark_owl.glb');
+
+/** Resolve a model name string → GLB path, or null for procedural fallback. */
+function resolveGLBPath(modelName) {
+  if (!modelName) return '/models/taycan.glb';
+  const lower = modelName.toLowerCase();
+  for (const [key, path] of Object.entries(GLB_MAP)) {
+    if (lower.includes(key)) return path;
+  }
+  return null; // unknown → procedural fallback
+}
+
+// ─── Generic GLB loader (any of the 4 cars) ──────────────────────────────────
 /**
- * Loads /models/taycan.glb via useGLTF, auto-scales to ~4.6 units wide,
- * sets castShadow/receiveShadow + envMapIntensity on all child meshes,
- * and overlays the SoC battery bar + cyan charging rings.
+ * Loads the GLB at `glbPath`, auto-scales to ~4.5 units long, applies
+ * shadows + envMapIntensity on all child meshes, overlays the SoC bar + rings.
  * @private
  */
-function TaycanGLBModel({ soc = 60, isCharging = false, accentColor }) {
-  const { scene } = useGLTF('/models/taycan.glb');
+function GLBCarModel({ glbPath, soc = 60, isCharging = false, accentColor }) {
+  const { scene } = useGLTF(glbPath);
   const cloned = useMemo(() => scene.clone(true), [scene]);
 
   const clampedSoc = Math.max(2, Math.min(100, soc));
   const batteryColor = accentColor || getSoCCategoryColor(clampedSoc);
   const batteryFillRatio = clampedSoc / 100;
 
-  // Compute scale factor so the car is ~4.6 units long (X-axis)
+  // Auto-scale so the longest axis (X) ≈ 4.5 units
   const scaleFactor = useMemo(() => {
     const box = new THREE.Box3().setFromObject(cloned);
     const size = box.getSize(new THREE.Vector3());
-    return size.x > 0.001 ? 4.6 / size.x : 1;
+    const longest = Math.max(size.x, size.z, 0.001);
+    return 4.5 / longest;
   }, [cloned]);
 
-  // Apply shadows + envMapIntensity to every mesh in the GLB
+  // Apply shadows + envMapIntensity to every mesh
   useEffect(() => {
     cloned.traverse((child) => {
       if (child.isMesh) {
         child.castShadow = true;
         child.receiveShadow = true;
         const mats = Array.isArray(child.material) ? child.material : [child.material];
-        mats.forEach((m) => {
-          if (m) m.envMapIntensity = 1.4;
-        });
+        mats.forEach((m) => { if (m) m.envMapIntensity = 1.4; });
       }
     });
   }, [cloned]);
@@ -511,8 +535,6 @@ function TaycanGLBModel({ soc = 60, isCharging = false, accentColor }) {
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-
-    // Animate charging rings
     if (isCharging) {
       ringRefs.current.forEach((ring, i) => {
         if (!ring) return;
@@ -521,63 +543,56 @@ function TaycanGLBModel({ soc = 60, isCharging = false, accentColor }) {
         if (ring.material) ring.material.opacity = 0.45 + Math.sin(t * 4.5 + i * 0.5) * 0.35;
       });
     }
-
-    // Animate SoC battery bar
     if (battMeshRef.current) {
       const target = Math.max(0.04, batteryFillRatio);
       battMeshRef.current.scale.x = THREE.MathUtils.lerp(
-        battMeshRef.current.scale.x,
-        target,
-        0.1
+        battMeshRef.current.scale.x, target, 0.1
       );
       const maxLen = 1.66;
-      battMeshRef.current.position.x =
-        -maxLen / 2 + (maxLen * battMeshRef.current.scale.x) / 2;
+      battMeshRef.current.position.x = -maxLen / 2 + (maxLen * battMeshRef.current.scale.x) / 2;
     }
   });
 
-  // Approximate wheel positions scaled to the GLB (Taycan wheelbase ~1.4 three-units at scale 1)
   const wp = [
-    [1.02, 0.08, 0.5],
+    [1.02, 0.08,  0.5],
     [1.02, 0.08, -0.5],
-    [-1.02, 0.08, 0.5],
+    [-1.02, 0.08,  0.5],
     [-1.02, 0.08, -0.5],
   ];
 
   return (
-    // Center + top: centers the GLB horizontally and sets its bottom at y=0
     <Center top>
       <group scale={scaleFactor}>
         <primitive object={cloned} />
       </group>
-      {/* Glowing SoC battery bar under chassis */}
+      {/* SoC battery bar */}
       <mesh ref={battMeshRef} position={[0, 0.08, 0]}>
         <boxGeometry args={[1.66, 0.07, 0.72]} />
         <meshStandardMaterial
-          color={batteryColor}
-          emissive={batteryColor}
+          color={batteryColor} emissive={batteryColor}
           emissiveIntensity={isCharging ? 0.8 : 0.4}
-          roughness={0.2}
-          metalness={0.12}
+          roughness={0.2} metalness={0.12}
         />
       </mesh>
-      {/* Pulsing cyan charging rings at wheel positions */}
-      {isCharging &&
-        wp.map((pos, i) => (
-          <mesh key={i} ref={(el) => (ringRefs.current[i] = el)} position={pos}>
-            <torusGeometry args={[0.26, 0.018, 12, 36]} />
-            <meshBasicMaterial color="#00F0FF" transparent opacity={0.72} />
-          </mesh>
-        ))}
+      {/* Cyan charging rings */}
+      {isCharging && wp.map((pos, i) => (
+        <mesh key={i} ref={(el) => (ringRefs.current[i] = el)} position={pos}>
+          <torusGeometry args={[0.26, 0.018, 12, 36]} />
+          <meshBasicMaterial color="#00F0FF" transparent opacity={0.72} />
+        </mesh>
+      ))}
     </Center>
   );
 }
 
 // ─── Exported SleekEVModel wrapper ───────────────────────────────────────────
 /**
- * Sculpted Porsche Taycan Turbo S.
- * - compact=false → loads real GLB via useGLTF with Suspense + ErrorBoundary fallback
- * - compact=true  → renders lightweight procedural mesh (DashboardCity, StationsMap)
+ * Smart EV model renderer.
+ * - compact=true  → lightweight procedural Taycan (DashboardCity, StationsMap)
+ * - compact=false → loads the matching real GLB (Taycan / Lotus / Rimac / Aspark)
+ *                   with Suspense + ErrorBoundary fallback to procedural.
+ *
+ * @param {string} [modelName] - Full model name, e.g. "Lotus Emira V6". Defaults to Taycan.
  */
 export function SleekEVModel({
   soc = 60,
@@ -587,50 +602,49 @@ export function SleekEVModel({
   rotation = [0, 0, 0],
   compact = false,
   accentColor,
+  modelName,
 }) {
   if (compact) {
     return (
       <ProceduralTaycan
-        soc={soc}
-        isCharging={isCharging}
-        scale={scale}
-        position={position}
-        rotation={rotation}
-        compact={compact}
-        accentColor={accentColor}
+        soc={soc} isCharging={isCharging}
+        scale={scale} position={position} rotation={rotation}
+        compact={compact} accentColor={accentColor}
       />
     );
   }
 
+  const glbPath = resolveGLBPath(modelName);
+
+  // Unknown model → procedural fallback directly (no GLB attempt)
+  if (!glbPath) {
+    return (
+      <ProceduralTaycan
+        soc={soc} isCharging={isCharging}
+        scale={scale} position={position} rotation={rotation}
+        compact={false} accentColor={accentColor}
+      />
+    );
+  }
+
+  const proceduralFallback = (
+    <ProceduralTaycan
+      soc={soc} isCharging={isCharging}
+      scale={1} position={[0, 0, 0]} rotation={[0, 0, 0]}
+      compact={false} accentColor={accentColor}
+    />
+  );
+
   return (
     <group position={position} rotation={rotation} scale={scale}>
-      <Suspense
-        fallback={
-          <ProceduralTaycan
+      <Suspense fallback={proceduralFallback}>
+        <GLBErrorBoundary fallback={proceduralFallback}>
+          <GLBCarModel
+            glbPath={glbPath}
             soc={soc}
             isCharging={isCharging}
-            scale={1}
-            position={[0, 0, 0]}
-            rotation={[0, 0, 0]}
-            compact={false}
             accentColor={accentColor}
           />
-        }
-      >
-        <GLBErrorBoundary
-          fallback={
-            <ProceduralTaycan
-              soc={soc}
-              isCharging={isCharging}
-              scale={1}
-              position={[0, 0, 0]}
-              rotation={[0, 0, 0]}
-              compact={false}
-              accentColor={accentColor}
-            />
-          }
-        >
-          <TaycanGLBModel soc={soc} isCharging={isCharging} accentColor={accentColor} />
         </GLBErrorBoundary>
       </Suspense>
     </group>

@@ -37,7 +37,7 @@ export default function VehicleTurntableScene({ vehicle }) {
 
       {/* Rotating Turntable Group */}
       <group ref={turntableRef} position={[0, 0.21, 0]}>
-        <SleekEVModel soc={vehicle.soc} isCharging={isCharging} scale={1.15} />
+        <SleekEVModel soc={vehicle.soc} isCharging={isCharging} modelName={vehicle.model} scale={1.15} />
       </group>
 
       {/* Studio Spec Tag Floating Above Turntable */}

@@ -113,6 +113,7 @@ export default function ChargingBayScene({
       <SleekEVModel
         soc={currentSoC}
         isCharging={isCharging}
+        modelName={vehicle?.model}
         scale={1.08}
         position={[0.85, 0.06, 0]}
       />

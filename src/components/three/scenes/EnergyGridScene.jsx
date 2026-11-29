@@ -139,12 +139,14 @@ export default function EnergyGridScene({ energyMetrics, routes, balanceRippleKe
       {/* 4. EV FLEET & PEAK DEMAND TERMINAL */}
       <group position={[0, 0.1, 3.0]}>
         <mesh position={[0, 0.06, 0]} receiveShadow castShadow>
-          <boxGeometry args={[4.4, 0.12, 1.8]} />
+          <boxGeometry args={[5.2, 0.12, 1.8]} />
           <meshStandardMaterial color="#F8FAFC" roughness={0.5} />
         </mesh>
-        <SleekEVModel soc={74} isCharging scale={0.58} position={[-1.0, 0.12, 0]} />
-        <SleekEVModel soc={58} isCharging scale={0.58} position={[1.0, 0.12, 0]} />
-        <Html position={[0, 1.35, 0]} center distanceFactor={13}>
+        {/* Porsche Taycan — left pad */}
+        <SleekEVModel soc={74} isCharging modelName="Porsche Taycan Turbo S" scale={0.72} position={[-1.75, 0.12, 0]} compact />
+        {/* Aspark Owl — right pad, well-separated */}
+        <SleekEVModel soc={58} isCharging modelName="Aspark Owl" scale={0.72} position={[1.75, 0.12, 0]} compact />
+        <Html position={[0, 1.45, 0]} center distanceFactor={13}>
           <div className="pointer-events-none whitespace-nowrap rounded-xl border border-slate-200 bg-white/90 px-3 py-1 text-center shadow-md backdrop-blur-xl">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">EV Fleet Load</div>
             <div className="text-xs font-extrabold text-slate-900">
