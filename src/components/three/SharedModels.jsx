@@ -1,7 +1,25 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useEffect, Suspense } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { useGLTF, Center } from '@react-three/drei';
 import { getSoCCategoryColor } from '../../data/initialData';
+
+// Preload the GLB so it starts downloading before the first render
+useGLTF.preload('/models/taycan.glb');
+
+/** React ErrorBoundary to catch useGLTF failures and fall back to procedural mesh. */
+class GLBErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children;
+  }
+}
 
 // ─── Utility: build a smooth extruded shape ───────────────────────────────────
 function buildExtrudedShape(points, depth, bevel = 0.06, bevelSegments = 5) {
@@ -31,17 +49,10 @@ function buildExtrudedShape(points, depth, bevel = 0.06, bevelSegments = 5) {
 }
 
 /**
- * Sculpted Porsche Taycan Turbo S 3D model:
- * - Low-slung, wide-stance sports sedan silhouette via smooth ExtrudeGeometry
- * - Sculpted teardrop dark smoked-glass fastback cabin canopy
- * - Translucent X-ray frosted satin-white body shell (opacity 0.72, clearcoat 1.0)
- * - Glowing internal underfloor skateboard battery pack (scaled dynamically to SoC %)
- * - Recessed front air-curtains with 4-point ice-blue/white LED DRL clusters
- * - Full-width crimson LED light bar across rear decklid
- * - 4 Mission-E two-tone aero turbine wheels inside dark wheel wells + brake discs + yellow calipers
- * - Pulsing cyan energy rings when Charging
+ * Procedural sculpted Porsche Taycan Turbo S — used as fallback and for compact mode.
+ * @private — not exported directly; use SleekEVModel wrapper below.
  */
-export function SleekEVModel({
+function ProceduralTaycan({
   soc = 60,
   isCharging = false,
   scale = 1,
@@ -455,6 +466,173 @@ export function SleekEVModel({
           </group>
         );
       })}
+    </group>
+  );
+}
+
+// ─── GLB Loader: real Porsche Taycan model ────────────────────────────────────
+/**
+ * Loads /models/taycan.glb via useGLTF, auto-scales to ~4.6 units wide,
+ * sets castShadow/receiveShadow + envMapIntensity on all child meshes,
+ * and overlays the SoC battery bar + cyan charging rings.
+ * @private
+ */
+function TaycanGLBModel({ soc = 60, isCharging = false, accentColor }) {
+  const { scene } = useGLTF('/models/taycan.glb');
+  const cloned = useMemo(() => scene.clone(true), [scene]);
+
+  const clampedSoc = Math.max(2, Math.min(100, soc));
+  const batteryColor = accentColor || getSoCCategoryColor(clampedSoc);
+  const batteryFillRatio = clampedSoc / 100;
+
+  // Compute scale factor so the car is ~4.6 units long (X-axis)
+  const scaleFactor = useMemo(() => {
+    const box = new THREE.Box3().setFromObject(cloned);
+    const size = box.getSize(new THREE.Vector3());
+    return size.x > 0.001 ? 4.6 / size.x : 1;
+  }, [cloned]);
+
+  // Apply shadows + envMapIntensity to every mesh in the GLB
+  useEffect(() => {
+    cloned.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((m) => {
+          if (m) m.envMapIntensity = 1.4;
+        });
+      }
+    });
+  }, [cloned]);
+
+  const ringRefs = useRef([]);
+  const battMeshRef = useRef();
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+
+    // Animate charging rings
+    if (isCharging) {
+      ringRefs.current.forEach((ring, i) => {
+        if (!ring) return;
+        const p = 1 + Math.sin(t * 4.5 + i * 0.5) * 0.08;
+        ring.scale.set(p, p, 1);
+        if (ring.material) ring.material.opacity = 0.45 + Math.sin(t * 4.5 + i * 0.5) * 0.35;
+      });
+    }
+
+    // Animate SoC battery bar
+    if (battMeshRef.current) {
+      const target = Math.max(0.04, batteryFillRatio);
+      battMeshRef.current.scale.x = THREE.MathUtils.lerp(
+        battMeshRef.current.scale.x,
+        target,
+        0.1
+      );
+      const maxLen = 1.66;
+      battMeshRef.current.position.x =
+        -maxLen / 2 + (maxLen * battMeshRef.current.scale.x) / 2;
+    }
+  });
+
+  // Approximate wheel positions scaled to the GLB (Taycan wheelbase ~1.4 three-units at scale 1)
+  const wp = [
+    [1.02, 0.08, 0.5],
+    [1.02, 0.08, -0.5],
+    [-1.02, 0.08, 0.5],
+    [-1.02, 0.08, -0.5],
+  ];
+
+  return (
+    // Center + top: centers the GLB horizontally and sets its bottom at y=0
+    <Center top>
+      <group scale={scaleFactor}>
+        <primitive object={cloned} />
+      </group>
+      {/* Glowing SoC battery bar under chassis */}
+      <mesh ref={battMeshRef} position={[0, 0.08, 0]}>
+        <boxGeometry args={[1.66, 0.07, 0.72]} />
+        <meshStandardMaterial
+          color={batteryColor}
+          emissive={batteryColor}
+          emissiveIntensity={isCharging ? 0.8 : 0.4}
+          roughness={0.2}
+          metalness={0.12}
+        />
+      </mesh>
+      {/* Pulsing cyan charging rings at wheel positions */}
+      {isCharging &&
+        wp.map((pos, i) => (
+          <mesh key={i} ref={(el) => (ringRefs.current[i] = el)} position={pos}>
+            <torusGeometry args={[0.26, 0.018, 12, 36]} />
+            <meshBasicMaterial color="#00F0FF" transparent opacity={0.72} />
+          </mesh>
+        ))}
+    </Center>
+  );
+}
+
+// ─── Exported SleekEVModel wrapper ───────────────────────────────────────────
+/**
+ * Sculpted Porsche Taycan Turbo S.
+ * - compact=false → loads real GLB via useGLTF with Suspense + ErrorBoundary fallback
+ * - compact=true  → renders lightweight procedural mesh (DashboardCity, StationsMap)
+ */
+export function SleekEVModel({
+  soc = 60,
+  isCharging = false,
+  scale = 1,
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+  compact = false,
+  accentColor,
+}) {
+  if (compact) {
+    return (
+      <ProceduralTaycan
+        soc={soc}
+        isCharging={isCharging}
+        scale={scale}
+        position={position}
+        rotation={rotation}
+        compact={compact}
+        accentColor={accentColor}
+      />
+    );
+  }
+
+  return (
+    <group position={position} rotation={rotation} scale={scale}>
+      <Suspense
+        fallback={
+          <ProceduralTaycan
+            soc={soc}
+            isCharging={isCharging}
+            scale={1}
+            position={[0, 0, 0]}
+            rotation={[0, 0, 0]}
+            compact={false}
+            accentColor={accentColor}
+          />
+        }
+      >
+        <GLBErrorBoundary
+          fallback={
+            <ProceduralTaycan
+              soc={soc}
+              isCharging={isCharging}
+              scale={1}
+              position={[0, 0, 0]}
+              rotation={[0, 0, 0]}
+              compact={false}
+              accentColor={accentColor}
+            />
+          }
+        >
+          <TaycanGLBModel soc={soc} isCharging={isCharging} accentColor={accentColor} />
+        </GLBErrorBoundary>
+      </Suspense>
     </group>
   );
 }
