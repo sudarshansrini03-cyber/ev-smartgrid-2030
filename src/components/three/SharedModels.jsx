@@ -510,12 +510,15 @@ function GLBCarModel({ glbPath, soc = 60, isCharging = false, accentColor }) {
   const batteryColor = accentColor || getSoCCategoryColor(clampedSoc);
   const batteryFillRatio = clampedSoc / 100;
 
-  // Auto-scale so the longest axis (X) ≈ 4.5 units
-  const scaleFactor = useMemo(() => {
+  // Auto-scale so the longest horizontal axis ≈ 4.5 units and orient length along +X
+  const { scaleFactor, orientY } = useMemo(() => {
     const box = new THREE.Box3().setFromObject(cloned);
     const size = box.getSize(new THREE.Vector3());
     const longest = Math.max(size.x, size.z, 0.001);
-    return 4.5 / longest;
+    return {
+      scaleFactor: 4.5 / longest,
+      orientY: size.z > size.x ? Math.PI / 2 : 0,
+    };
   }, [cloned]);
 
   // Apply shadows + envMapIntensity to every mesh
@@ -562,7 +565,7 @@ function GLBCarModel({ glbPath, soc = 60, isCharging = false, accentColor }) {
 
   return (
     <Center top>
-      <group scale={scaleFactor}>
+      <group scale={scaleFactor} rotation={[0, orientY, 0]}>
         <primitive object={cloned} />
       </group>
       {/* SoC battery bar */}

@@ -7,6 +7,7 @@ export const INITIAL_EVS = [
     owner: 'Sudarshan',
     soc: 78,
     station: 'C - Kochi KL',
+    bay: 1,
     range: 410,
     chargeRate: 250,
     rate: '250 kW',
@@ -18,6 +19,7 @@ export const INITIAL_EVS = [
     owner: 'Tanay',
     soc: 64,
     station: 'B - Bengaluru KA',
+    bay: 2,
     range: 380,
     chargeRate: 180,
     rate: '180 kW',
@@ -29,6 +31,7 @@ export const INITIAL_EVS = [
     owner: 'Arfaan',
     soc: 86,
     station: 'B - Bengaluru KA',
+    bay: 3,
     range: 490,
     chargeRate: 300,
     rate: '300 kW',
@@ -40,12 +43,31 @@ export const INITIAL_EVS = [
     owner: 'Saravanan',
     soc: 71,
     station: 'A - Chennai TN',
+    bay: 4,
     range: 400,
     chargeRate: 240,
     rate: '240 kW',
     status: 'Charging',
   },
 ];
+
+/** Compute formatted bay & hub label for any vehicle in the fleet. */
+export function getVehicleBayInfo(vehicle, fallbackIndex = 0) {
+  if (!vehicle) return { stationId: 'A', bayNum: 1, bayCode: 'Bay #01', hubLabel: 'Station A — Chennai TN' };
+  const stationStr = vehicle.station || 'A - Chennai TN';
+  const match = stationStr.match(/^([A-C])\s*[-—–]\s*(.+)$/i);
+  const stationId = match ? match[1].toUpperCase() : 'A';
+  const shortLoc = match ? match[2].trim() : stationStr;
+  const numMatch = String(vehicle.id || '').match(/(\d+)/);
+  const bayNum = vehicle.bay || (numMatch ? parseInt(numMatch[1], 10) : fallbackIndex + 1);
+  const bayCode = `Bay #${String(bayNum).padStart(2, '0')}`;
+  return {
+    stationId,
+    bayNum,
+    bayCode,
+    hubLabel: `Station ${stationId} — ${shortLoc}`,
+  };
+}
 
 export const STATIONS_DATA = [
   {

@@ -1,18 +1,24 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, Navigation, ExternalLink, Maximize2 } from 'lucide-react';
-import { STATIONS_DATA } from '../../../data/initialData';
+import { MapPin, Navigation, ExternalLink, Maximize2, Car, Zap } from 'lucide-react';
+import { STATIONS_DATA, getVehicleBayInfo } from '../../../data/initialData';
 
 export default function StationsHUD({
   gpsStatus,
   selectedStationId,
+  vehicles = [],
+  selectedVehicleId,
+  onSelectVehicle,
   onFindStations,
   onSelectStation,
   onResetOverview,
 }) {
+  const activeVehicle = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
+  const activeBay = getVehicleBayInfo(activeVehicle);
+
   return (
     <div className="pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
-      {/* LEFT PANEL: GPS & Station Cards */}
+      {/* LEFT PANEL: Vehicle Bay Selector, GPS & Station Cards */}
       <motion.aside
         initial={{ opacity: 0, x: -24 }}
         animate={{ opacity: 1, x: 0 }}
@@ -24,7 +30,7 @@ export default function StationsHUD({
           <div>
             <h2 className="text-sm font-extrabold text-slate-900">Charging Stations Hub</h2>
             <p className="text-[11px] font-medium text-slate-500">
-              Select a hub to fly camera to 3D stalls
+              Select a vehicle or hub to inspect 3D bays
             </p>
           </div>
           {selectedStationId && (
@@ -37,6 +43,47 @@ export default function StationsHUD({
             </button>
           )}
         </div>
+
+        {/* Vehicle Selector & Exact Assigned Bay + Live Charge Rate */}
+        {vehicles.length > 0 && (
+          <div className="rounded-xl border border-emerald-200/90 bg-emerald-50/60 p-3">
+            <label className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+              <Car className="h-3 w-3" />
+              Inspect Vehicle Parking Bay
+            </label>
+            <select
+              value={selectedVehicleId || ''}
+              onChange={(e) => onSelectVehicle?.(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500"
+            >
+              {vehicles.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.id} · {v.owner} ({v.model})
+                </option>
+              ))}
+            </select>
+
+            {activeVehicle && (
+              <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
+                <div className="col-span-2 rounded-lg bg-white/90 px-2 py-1.5 text-left">
+                  <div className="text-[9px] font-bold uppercase text-slate-400">Assigned Hub & Bay</div>
+                  <div className="truncate text-[11px] font-extrabold text-slate-900">
+                    {activeBay.hubLabel} · {activeBay.bayCode}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white/90 px-2 py-1.5">
+                  <div className="flex items-center justify-center gap-0.5 text-[9px] font-bold uppercase text-slate-400">
+                    <Zap className="h-2.5 w-2.5 text-sky-600" />
+                    Rate · SoC
+                  </div>
+                  <div className="font-mono text-[11px] font-extrabold text-sky-600">
+                    {activeVehicle.chargeRate}kW · {activeVehicle.soc}%
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* GPS Location Banner */}
         <div className="rounded-xl border border-sky-200/80 bg-sky-50/75 p-3">
@@ -79,6 +126,7 @@ export default function StationsHUD({
         <div className="flex flex-col gap-2.5">
           {STATIONS_DATA.map((st) => {
             const isSelected = selectedStationId === st.id;
+            const parkedHere = vehicles.filter((v, idx) => getVehicleBayInfo(v, idx).stationId === st.id);
             return (
               <div
                 key={st.id}
@@ -104,6 +152,27 @@ export default function StationsHUD({
                     {st.score}%
                   </div>
                 </div>
+
+                {parkedHere.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {parkedHere.map((pv) => {
+                      const b = getVehicleBayInfo(pv);
+                      return (
+                        <button
+                          key={pv.id}
+                          onClick={() => onSelectVehicle?.(pv.id)}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                            pv.id === selectedVehicleId
+                              ? 'bg-sky-600 text-white'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          {b.bayCode}: {pv.owner} ({pv.chargeRate} kW)
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div className="mt-2.5 grid grid-cols-4 gap-1.5 text-center">
                   <div className="rounded-lg bg-slate-50 p-1.5">

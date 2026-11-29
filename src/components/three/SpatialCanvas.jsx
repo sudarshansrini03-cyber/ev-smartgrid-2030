@@ -16,6 +16,7 @@ export default function SpatialCanvas({
   onCanvasCreated,
   stats,
   simPulseKey,
+  vehicles,
   selectedVehicle,
   selectedStationId,
   onSelectStation,
@@ -60,6 +61,8 @@ export default function SpatialCanvas({
               <StationsMapScene
                 selectedStationId={selectedStationId}
                 onSelectStation={onSelectStation}
+                vehicles={vehicles}
+                selectedVehicleId={selectedVehicle?.id}
               />
             )}
 

@@ -31,10 +31,10 @@ export default function EnergyGridScene({ energyMetrics, routes, balanceRippleKe
     }
   });
 
-  // Conduits representing exact routing splits
-  const solarToFleetPts = useMemo(() => [[-4.0, 0.9, -1.6], [-2.0, 1.9, 0.8], [0, 0.75, 3.0]], []);
-  const batteryToPeakPts = useMemo(() => [[0, 1.5, -2.5], [0, 2.2, 0.2], [0, 0.75, 3.0]], []);
-  const gridToReservePts = useMemo(() => [[4.2, 1.2, -1.4], [2.1, 2.2, -2.0], [0, 1.5, -2.5]], []);
+  // Spread-out conduits matching wider Solar, Battery & Substation layout
+  const solarToFleetPts = useMemo(() => [[-4.8, 0.9, -2.0], [-2.5, 2.0, 0.6], [-2.1, 0.75, 3.2]], []);
+  const batteryToPeakPts = useMemo(() => [[0, 1.5, -3.1], [0, 2.3, 0.1], [0, 0.75, 3.2]], []);
+  const gridToReservePts = useMemo(() => [[4.9, 1.2, -1.8], [2.45, 2.3, -2.5], [0, 1.5, -3.1]], []);
 
   const solarPct = routes[0]?.pct ?? 58;
   const battPct = routes[1]?.pct ?? 24;
@@ -44,13 +44,13 @@ export default function EnergyGridScene({ energyMetrics, routes, balanceRippleKe
 
   return (
     <group>
-      {/* Crisp Architectural White Diorama Baseplate */}
-      <mesh position={[0, 0.05, 0.2]} receiveShadow castShadow>
-        <boxGeometry args={[12.4, 0.1, 8.8]} />
+      {/* Wider Architectural White Diorama Baseplate */}
+      <mesh position={[0, 0.05, 0.15]} receiveShadow castShadow>
+        <boxGeometry args={[14.2, 0.1, 10.2]} />
         <meshStandardMaterial color="#FFFFFF" roughness={0.6} />
       </mesh>
-      <mesh position={[0, 0.105, 0.2]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[5.2, 5.28, 64]} />
+      <mesh position={[0, 0.105, 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[5.8, 5.88, 64]} />
         <meshBasicMaterial color="#E2E8F0" />
       </mesh>
 
@@ -58,7 +58,7 @@ export default function EnergyGridScene({ energyMetrics, routes, balanceRippleKe
       <mesh
         ref={rippleRef}
         visible={false}
-        position={[0, 0.12, 0.2]}
+        position={[0, 0.12, 0.15]}
         rotation={[-Math.PI / 2, 0, 0]}
       >
         <ringGeometry args={[0.85, 1.0, 64]} />
@@ -66,13 +66,13 @@ export default function EnergyGridScene({ energyMetrics, routes, balanceRippleKe
       </mesh>
 
       {/* 1. SOLAR ARRAY STRUCTURE (142 MW) */}
-      <group position={[-4.0, 0.1, -1.6]}>
+      <group position={[-4.8, 0.1, -2.0]}>
         <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
           <boxGeometry args={[3.4, 0.16, 2.8]} />
           <meshStandardMaterial color="#F8FAFC" roughness={0.5} />
         </mesh>
         <SolarPanelArray position={[0, 0.14, 0]} rows={3} cols={4} spacing={0.72} />
-        <Html position={[0, 1.6, 0]} center distanceFactor={13}>
+        <Html position={[0, 1.65, 0]} center distanceFactor={13}>
           <div className="pointer-events-none whitespace-nowrap rounded-xl border border-amber-200 bg-white/90 px-3 py-1 text-center shadow-md backdrop-blur-xl">
             <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600">Solar Array</div>
             <div className="text-xs font-extrabold text-slate-900">{energyMetrics.solarMw} MW</div>
@@ -81,7 +81,7 @@ export default function EnergyGridScene({ energyMetrics, routes, balanceRippleKe
       </group>
 
       {/* 2. 36 kWh BATTERY STORAGE TOWER */}
-      <group position={[0, 0.1, -2.5]}>
+      <group position={[0, 0.1, -3.1]}>
         <mesh position={[0, 0.1, 0]} castShadow>
           <cylinderGeometry args={[1.15, 1.25, 0.2, 32]} />
           <meshStandardMaterial color="#E2E8F0" metalness={0.55} roughness={0.3} />
@@ -121,7 +121,7 @@ export default function EnergyGridScene({ energyMetrics, routes, balanceRippleKe
       </group>
 
       {/* 3. GRID SUBSTATION (87 MW) */}
-      <group position={[4.2, 0.1, -1.4]}>
+      <group position={[4.9, 0.1, -1.8]}>
         <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.2, 0.7, 1.9]} />
           <meshStandardMaterial color="#F1F5F9" roughness={0.4} metalness={0.18} />
@@ -136,17 +136,20 @@ export default function EnergyGridScene({ energyMetrics, routes, balanceRippleKe
         </Html>
       </group>
 
-      {/* 4. EV FLEET & PEAK DEMAND TERMINAL */}
-      <group position={[0, 0.1, 3.0]}>
+      {/* 4. EV FLEET & PEAK DEMAND TERMINAL (Real .glb Supercars, wide x = ±2.1 separation) */}
+      <group position={[0, 0.1, 3.2]}>
         <mesh position={[0, 0.06, 0]} receiveShadow castShadow>
-          <boxGeometry args={[5.2, 0.12, 1.8]} />
+          <boxGeometry args={[8.4, 0.12, 2.3]} />
           <meshStandardMaterial color="#F8FAFC" roughness={0.5} />
         </mesh>
-        {/* Porsche Taycan — left pad */}
-        <SleekEVModel soc={74} isCharging modelName="Porsche Taycan Turbo S" scale={0.72} position={[-1.75, 0.12, 0]} compact />
-        {/* Aspark Owl — right pad, well-separated */}
-        <SleekEVModel soc={58} isCharging modelName="Aspark Owl" scale={0.72} position={[1.75, 0.12, 0]} compact />
-        <Html position={[0, 1.45, 0]} center distanceFactor={13}>
+        {/* Brushed aluminum bay divider */}
+        <mesh position={[0, 0.13, 0]}>
+          <boxGeometry args={[0.05, 0.02, 1.9]} />
+          <meshStandardMaterial color="#CBD5E1" metalness={0.75} roughness={0.25} />
+        </mesh>
+        <SleekEVModel soc={78} isCharging modelName="Porsche Taycan Turbo S" scale={0.70} position={[-2.1, 0.12, 0]} />
+        <SleekEVModel soc={86} isCharging modelName="Rimac Nevera R" scale={0.70} position={[2.1, 0.12, 0]} rotation={[0, Math.PI, 0]} />
+        <Html position={[0, 1.65, 0]} center distanceFactor={13}>
           <div className="pointer-events-none whitespace-nowrap rounded-xl border border-slate-200 bg-white/90 px-3 py-1 text-center shadow-md backdrop-blur-xl">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">EV Fleet Load</div>
             <div className="text-xs font-extrabold text-slate-900">

@@ -58,6 +58,20 @@ export default function RegionalGridTerrain({ showTraffic = false }) {
 
       if (Math.abs(gz - 0.5) < 0.48 || Math.abs(gx - 0.8) < 0.48) continue;
 
+      // Also keep the Perimeter EV Supercar Loop clear of city blocks
+      const loopCurvePts = [
+        [-3.2, 0.5],
+        [0.8, 0.5],
+        [4.5, 0.5],
+        [3.8, -1.2],
+        [3.3, -3.7],
+        [0.8, -4.1],
+        [-2.6, -3.6],
+        [-3.4, -1.6],
+      ];
+      const onLoop = loopCurvePts.some(([lx, lz]) => Math.hypot(gx - lx, gz - lz) < 1.15);
+      if (onLoop) continue;
+
       const w = 0.34 + ((i * 17) % 5) * 0.09;
       const d = 0.34 + ((i * 23) % 5) * 0.09;
       const h = 0.28 + ((i * 29) % 12) * 0.14 + (Math.abs(gx) < 2 && gz > 1.5 ? 0.65 : 0);

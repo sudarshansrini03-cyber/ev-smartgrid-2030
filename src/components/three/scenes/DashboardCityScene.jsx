@@ -1,4 +1,5 @@
 import React, { useMemo, useRef } from 'react';
+import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import RegionalGridTerrain from './RegionalGridTerrain';
@@ -17,32 +18,58 @@ export default function DashboardCityScene({ stats, simPulseKey }) {
   const solarColor = '#F59E0B';
   const flowSpeed = 0.22 + (stats.solar / 100) * 0.2 + (isHighDemand ? 0.14 : 0);
 
-  // Moving low-poly EV cars gliding along arterial corridors
-  const movingEvs = useMemo(
+  // Closed arterial corridor loop avoiding stations, solar farm, substation & blocks
+  const roadLoopCurve = useMemo(() => {
+    const pts = [
+      new THREE.Vector3(-3.2, 0.322, 0.5),
+      new THREE.Vector3(0.8, 0.322, 0.5),
+      new THREE.Vector3(4.5, 0.322, 0.5),
+      new THREE.Vector3(4.3, 0.322, -0.7),
+      new THREE.Vector3(3.3, 0.322, -3.7),
+      new THREE.Vector3(0.8, 0.322, -4.1),
+      new THREE.Vector3(-2.6, 0.322, -3.6),
+      new THREE.Vector3(-3.4, 0.322, -1.5),
+    ];
+    return new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.35);
+  }, []);
+
+  // Subtle ribbon showing the arterial corridor loop
+  const roadTubeGeo = useMemo(
+    () => new THREE.TubeGeometry(roadLoopCurve, 96, 0.14, 6, true),
+    [roadLoopCurve]
+  );
+
+  // All 4 real .glb supercars on strict equal parametric phases (0.0, 0.25, 0.50, 0.75)
+  const fleetLoopCars = useMemo(
     () => [
-      { axis: 'x', fixed: 0.5, range: 6.2, speed: 0.75, offset: 0, soc: 76 },
-      { axis: 'x', fixed: 0.38, range: 6.0, speed: -0.62, offset: 2.1, soc: 44 },
-      { axis: 'z', fixed: 0.8, range: 4.3, speed: 0.68, offset: 1.4, soc: 88 },
-      { axis: 'z', fixed: 0.92, range: 4.1, speed: -0.58, offset: 3.6, soc: 32 },
+      { modelName: 'Porsche Taycan Turbo S', soc: 78 },
+      { modelName: 'Lotus Emira V6', soc: 64 },
+      { modelName: 'Rimac Nevera R', soc: 86 },
+      { modelName: 'Aspark Owl', soc: 71 },
     ],
     []
   );
 
+  const tmpPos = useMemo(() => new THREE.Vector3(), []);
+  const tmpTan = useMemo(() => new THREE.Vector3(), []);
+
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    movingEvs.forEach((car, idx) => {
-      const mesh = evRefs.current[idx];
-      if (!mesh) return;
-      const wave = Math.sin(t * car.speed * 0.45 + car.offset) * car.range;
-      if (car.axis === 'x') {
-        mesh.position.set(wave, 0.28, car.fixed);
-        mesh.rotation.y = Math.cos(t * car.speed * 0.45 + car.offset) * car.speed > 0 ? 0 : Math.PI;
-      } else {
-        mesh.position.set(car.fixed, 0.28, wave);
-        mesh.rotation.y =
-          Math.cos(t * car.speed * 0.45 + car.offset) * car.speed > 0 ? -Math.PI / 2 : Math.PI / 2;
-      }
-    });
+    const count = fleetLoopCars.length;
+    const loopSpeed = 0.042;
+
+    for (let idx = 0; idx < count; idx++) {
+      const group = evRefs.current[idx];
+      if (!group) continue;
+      // Strict equal parametric phase guarantees zero collisions on curves & straights
+      const phase = idx / count;
+      const u = ((t * loopSpeed + phase) % 1 + 1) % 1;
+      roadLoopCurve.getPointAt(u, tmpPos);
+      roadLoopCurve.getTangentAt(u, tmpTan);
+      group.position.copy(tmpPos);
+      // Cars in SharedModels face +X by default -> atan2(-tan.z, tan.x) aligns +X with tangent
+      group.rotation.y = Math.atan2(-tmpTan.z, tmpTan.x);
+    }
   });
 
   // Conduits from Solar Farm -> Stations & Substation -> Stations
@@ -55,6 +82,11 @@ export default function DashboardCityScene({ stats, simPulseKey }) {
   return (
     <group key={simPulseKey > 0 ? 'active-grid' : 'init-grid'}>
       <RegionalGridTerrain showTraffic />
+
+      {/* Subtle Arterial Loop Roadbed Strip */}
+      <mesh geometry={roadTubeGeo} scale={[1, 0.08, 1]} position={[0, -0.02, 0]} receiveShadow>
+        <meshStandardMaterial color="#E2E8F0" roughness={0.85} />
+      </mesh>
 
       {/* Miniature 3D Solar Farm (Kochi Infopark Solar Corridor) */}
       <group position={[6.4, 0.28, 2.8]}>
@@ -116,10 +148,10 @@ export default function DashboardCityScene({ stats, simPulseKey }) {
       <EnergyParticleStream points={gridToB} color={demandColor} count={14} speed={flowSpeed} radius={0.085} />
       <EnergyParticleStream points={aToC} color="#10B981" count={16} speed={flowSpeed * 0.85} radius={0.075} />
 
-      {/* Moving Low-Poly White/Silver EVs */}
-      {movingEvs.map((car, idx) => (
-        <group key={idx} ref={(el) => (evRefs.current[idx] = el)}>
-          <SleekEVModel soc={car.soc} scale={0.28} compact />
+      {/* 4 Real .GLB Supercars gliding along arterial loop with equal 0.25 phase spacing */}
+      {fleetLoopCars.map((car, idx) => (
+        <group key={car.modelName} ref={(el) => (evRefs.current[idx] = el)}>
+          <SleekEVModel soc={car.soc} modelName={car.modelName} scale={0.40} />
         </group>
       ))}
     </group>

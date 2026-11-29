@@ -18,7 +18,15 @@ import {
   PACK_CAPACITY_KWH,
   STATIONS_DATA,
   generateBatteryCells,
+  getVehicleBayInfo,
 } from './data/initialData';
+
+/** Calculate estimated charging time in minutes from startSoC -> targetSoC at given kW. */
+function computeEtaMinutes(fromSoc, toSoc, kw) {
+  const remaining = Math.max(0, toSoc - fromSoc);
+  if (remaining <= 0) return 0;
+  return Math.max(1, Math.ceil((((remaining / 100) * PACK_CAPACITY_KWH) / Math.max(1, kw)) * 60));
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -46,22 +54,23 @@ export default function App() {
   const vehiclesRef = useRef(INITIAL_EVS);
   vehiclesRef.current = vehicles;
   const [selectedVehicleId, setSelectedVehicleId] = useState(INITIAL_EVS[0].id);
-  const evCounterRef = useRef(3);
+  const evCounterRef = useRef(5);
 
   // 3. Stations State
   const [gpsStatus, setGpsStatus] = useState('idle');
   const [selectedStationId, setSelectedStationId] = useState(null);
 
-  // 4. Smart Charging State
+  // 4. Smart Charging State (synced to Vehicle 1 specs initially)
+  const initBay = getVehicleBayInfo(INITIAL_EVS[0]);
   const [chargingState, setChargingState] = useState({
     selectedVehicleId: INITIAL_EVS[0].id,
-    stationKw: 150,
-    stationShortName: 'Station A – Chennai TN',
+    stationKw: INITIAL_EVS[0].chargeRate,
+    stationShortName: `${initBay.hubLabel}`,
     startSoC: INITIAL_EVS[0].soc,
     targetSoC: 95,
     currentSoC: INITIAL_EVS[0].soc,
     energyUsed: 0,
-    timeLeftMin: 0,
+    timeLeftMin: computeEtaMinutes(INITIAL_EVS[0].soc, 95, INITIAL_EVS[0].chargeRate),
     estCost: '0',
     isCharging: false,
   });
@@ -271,11 +280,15 @@ export default function App() {
         uniqueId = `Vehicle ${evCounterRef.current++}`;
       }
 
+      const numMatch = String(uniqueId).match(/(\d+)$/);
+      const bayNum = numMatch ? parseInt(numMatch[1], 10) : currentFleet.length + 1;
+
       const newEv = {
         id: uniqueId,
         model: String(input?.model || 'Custom EV').trim(),
         soc,
         station,
+        bay: bayNum,
         range,
         chargeRate: numericKw,
         rate: `${numericKw} kW`,
@@ -323,13 +336,17 @@ export default function App() {
       setVehicles(remaining);
       setSelectedVehicleId((cur) => (cur === target.id ? remaining[0]?.id || null : cur));
       if (remaining[0]) {
+        const nextBay = getVehicleBayInfo(remaining[0]);
         setChargingState((prev) =>
           prev.selectedVehicleId === target.id && !prev.isCharging
             ? {
                 ...prev,
                 selectedVehicleId: remaining[0].id,
+                stationKw: remaining[0].chargeRate || prev.stationKw,
+                stationShortName: nextBay.hubLabel,
                 startSoC: remaining[0].soc,
                 currentSoC: remaining[0].soc,
+                timeLeftMin: computeEtaMinutes(remaining[0].soc, prev.targetSoC, remaining[0].chargeRate || prev.stationKw),
               }
             : prev
         );
@@ -366,9 +383,55 @@ export default function App() {
     addToast(`Station selected: ${station.name} · Camera locked on 3D stalls`);
   };
 
+  /** Sync Smart Charging telemetry and selected vehicle bay state to a chosen vehicle ID. */
+  const syncVehicleAcrossViews = useCallback(
+    (id, { focusStationCamera = false } = {}) => {
+      const ev = vehiclesRef.current.find((v) => v.id === id);
+      if (!ev) return;
+      const bayInfo = getVehicleBayInfo(ev);
+      setSelectedVehicleId(ev.id);
+
+      setChargingState((prev) => {
+        if (prev.isCharging) return prev;
+        const nextStart = ev.soc;
+        const nextKw = ev.chargeRate || prev.stationKw;
+        const nextTarget = prev.targetSoC <= nextStart ? Math.min(100, nextStart + 15) : prev.targetSoC;
+        return {
+          ...prev,
+          selectedVehicleId: ev.id,
+          stationKw: nextKw,
+          stationShortName: bayInfo.hubLabel,
+          startSoC: nextStart,
+          currentSoC: nextStart,
+          targetSoC: nextTarget,
+          energyUsed: 0,
+          estCost: '0',
+          timeLeftMin: computeEtaMinutes(nextStart, nextTarget, nextKw),
+        };
+      });
+
+      if (focusStationCamera) {
+        const st = STATIONS_DATA.find((s) => s.id === bayInfo.stationId);
+        if (st) {
+          setSelectedStationId(st.id);
+          setCustomFocus({
+            position: st.cameraPos,
+            target: [st.coords3d[0], 0.55, st.coords3d[2]],
+          });
+        }
+        addToast(`${ev.id} (${ev.model}) · ${bayInfo.hubLabel} · ${bayInfo.bayCode} (${ev.chargeRate} kW)`);
+      }
+    },
+    [addToast]
+  );
+
   // ── 4. Smart Charging Handlers ──
   const handleChangeTargetSoc = (val) => {
-    setChargingState((prev) => ({ ...prev, targetSoC: val }));
+    setChargingState((prev) => ({
+      ...prev,
+      targetSoC: val,
+      timeLeftMin: computeEtaMinutes(prev.currentSoC, val, prev.stationKw),
+    }));
     if (bmsDebounceRef.current) clearTimeout(bmsDebounceRef.current);
     bmsDebounceRef.current = setTimeout(async () => {
       try {
@@ -731,6 +794,7 @@ export default function App() {
         onCanvasCreated={() => setCanvasReady(true)}
         stats={stats}
         simPulseKey={simPulseKey}
+        vehicles={vehicles}
         selectedVehicle={selectedVehicle}
         selectedStationId={selectedStationId}
         onSelectStation={handleSelectStation}
@@ -791,7 +855,7 @@ export default function App() {
             vehicles={vehicles}
             selectedVehicleId={selectedVehicleId}
             nextVehicleId={`Vehicle ${evCounterRef.current}`}
-            onSelectVehicle={setSelectedVehicleId}
+            onSelectVehicle={(id) => syncVehicleAcrossViews(id)}
             onAddVehicle={(evInput) => registerVehicle(evInput)}
             onDeleteVehicle={(id) => removeVehicle(id)}
           />
@@ -802,6 +866,9 @@ export default function App() {
             key="hud-stations"
             gpsStatus={gpsStatus}
             selectedStationId={selectedStationId}
+            vehicles={vehicles}
+            selectedVehicleId={selectedVehicleId}
+            onSelectVehicle={(id) => syncVehicleAcrossViews(id, { focusStationCamera: true })}
             onFindStations={handleFindStations}
             onSelectStation={handleSelectStation}
             onResetOverview={handleResetCamera}
@@ -813,27 +880,14 @@ export default function App() {
             key="hud-charging"
             vehicles={vehicles}
             chargingState={chargingState}
-            onChangeVehicle={(id) => {
-              const ev = vehicles.find((v) => v.id === id);
-              setChargingState((prev) => {
-                const nextStart = ev ? ev.soc : prev.startSoC;
-                const nextTarget =
-                  prev.targetSoC <= nextStart ? Math.min(100, nextStart + 15) : prev.targetSoC;
-                return {
-                  ...prev,
-                  selectedVehicleId: id,
-                  startSoC: nextStart,
-                  currentSoC: nextStart,
-                  targetSoC: nextTarget,
-                };
-              });
-            }}
+            onChangeVehicle={(id) => syncVehicleAcrossViews(id)}
             onChangeStationKw={(kw) => {
               const opt = CHARGING_STATIONS_OPTIONS.find((o) => o.kw === kw);
               setChargingState((prev) => ({
                 ...prev,
                 stationKw: kw,
                 stationShortName: opt ? opt.shortLabel : prev.stationShortName,
+                timeLeftMin: computeEtaMinutes(prev.currentSoC, prev.targetSoC, kw),
               }));
             }}
             onChangeStartSoc={(soc) =>

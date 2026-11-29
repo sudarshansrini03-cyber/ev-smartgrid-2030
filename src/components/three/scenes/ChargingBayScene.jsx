@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { Html } from '@react-three/drei';
 import { EnergyParticleStream, SleekEVModel } from '../SharedModels';
+import { getVehicleBayInfo } from '../../../data/initialData';
 
 export default function ChargingBayScene({
   vehicle,
@@ -26,6 +27,8 @@ export default function ChargingBayScene({
     const curve = new THREE.CatmullRomCurve3(cablePoints.map((p) => new THREE.Vector3(...p)));
     return new THREE.TubeGeometry(curve, 48, 0.045, 12, false);
   }, [cablePoints]);
+
+  const bayInfo = getVehicleBayInfo(vehicle);
 
   return (
     <group position={[0, 0, 0]}>
@@ -72,10 +75,10 @@ export default function ChargingBayScene({
             emissiveIntensity={0.85}
           />
         </mesh>
-        <Html position={[0, 2.6, 0]} center distanceFactor={10}>
-          <div className="pointer-events-none whitespace-nowrap rounded-xl border border-slate-200/90 bg-white/90 px-3 py-1 text-center shadow-md backdrop-blur-xl">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {stationName}
+        <Html position={[0, 2.68, 0]} center distanceFactor={10}>
+          <div className="pointer-events-none whitespace-nowrap rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-center shadow-md backdrop-blur-xl">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              {stationName || bayInfo.hubLabel} · {bayInfo.bayCode}
             </div>
             <div className="text-xs font-extrabold text-sky-600">{powerKw} kW DC Pedestal</div>
           </div>
@@ -120,10 +123,10 @@ export default function ChargingBayScene({
 
       {/* Target SoC Marker Badge */}
       <Html position={[0.85, 1.98, 0]} center distanceFactor={10}>
-        <div className="pointer-events-none flex flex-col items-center gap-0.5 rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-1.5 shadow-md backdrop-blur-xl">
+        <div className="pointer-events-none flex flex-col items-center gap-0.5 rounded-2xl border border-slate-200 bg-white/95 px-3.5 py-1.5 shadow-md backdrop-blur-xl">
           {vehicle && (
             <div className="whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-sky-700">
-              {vehicle.id} · {vehicle.model}
+              {vehicle.id} · {vehicle.owner} · {vehicle.model}
             </div>
           )}
           <div className="flex items-center gap-2 whitespace-nowrap">
@@ -133,7 +136,7 @@ export default function ChargingBayScene({
               }`}
             />
             <span className="font-mono text-xs font-bold text-slate-900">
-              {Math.round(currentSoC)}% → {targetSoC}%
+              {Math.round(currentSoC)}% → {targetSoC}% · {powerKw} kW
             </span>
           </div>
         </div>
