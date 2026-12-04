@@ -85,7 +85,7 @@ export default function VehiclesHUD({
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
+      <div className="hud-layout pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
         {/* LEFT PANEL: Connected Fleet Table */}
         <motion.aside
           initial={{ opacity: 0, x: -24 }}
@@ -269,7 +269,7 @@ export default function VehiclesHUD({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setModalOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 p-2 sm:p-4 backdrop-blur-sm"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.94, y: 12 }}
@@ -277,7 +277,7 @@ export default function VehiclesHUD({
               exit={{ opacity: 0, scale: 0.94, y: 12 }}
               transition={{ type: 'spring', stiffness: 380, damping: 30 }}
               onClick={(e) => e.stopPropagation()}
-              className="hud-scroll max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-2xl backdrop-blur-2xl"
+              className="hud-scroll max-h-[calc(100dvh_-_1rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-2xl backdrop-blur-2xl sm:max-h-[90vh] sm:p-5"
             >
               <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
                 <div className="flex items-center gap-2.5">

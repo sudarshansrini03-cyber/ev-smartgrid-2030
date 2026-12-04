@@ -784,7 +784,7 @@ export default function App() {
   );
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#F8FAFC] text-slate-900">
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-[#F8FAFC] text-slate-900">
       <LoadingOverlay canvasReady={canvasReady} />
 
       {/* Full-Viewport Interactive 3D WebGL Studio */}

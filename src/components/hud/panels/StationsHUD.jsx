@@ -17,7 +17,7 @@ export default function StationsHUD({
   const activeBay = getVehicleBayInfo(activeVehicle);
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
+    <div className="hud-layout pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
       {/* LEFT PANEL: Vehicle Bay Selector, GPS & Station Cards */}
       <motion.aside
         initial={{ opacity: 0, x: -24 }}

@@ -4,7 +4,7 @@ import { Zap, Leaf } from 'lucide-react';
 
 export default function EnergyHUD({ energyMetrics, loadBars, routes, onBalanceGrid }) {
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
+    <div className="hud-layout pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
       {/* LEFT PANEL: Live Grid Load Balancing */}
       <motion.aside
         initial={{ opacity: 0, x: -24 }}
@@ -28,7 +28,7 @@ export default function EnergyHUD({ energyMetrics, loadBars, routes, onBalanceGr
         </div>
 
         {/* 3 Live Output Metric Tiles */}
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="grid grid-cols-1 gap-2 text-center sm:grid-cols-3">
           <div className="rounded-xl border border-amber-200/80 bg-amber-50/75 p-2.5">
             <div className="text-[9px] font-bold uppercase text-amber-700">Solar</div>
             <div className="mt-0.5 font-mono text-sm font-extrabold text-slate-900">

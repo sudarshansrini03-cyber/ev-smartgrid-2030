@@ -16,7 +16,7 @@ export default function BatteryHUD({
   const avgSoh = Math.round(cells.reduce((acc, c) => acc + c.soh, 0) / cells.length);
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
+    <div className="hud-layout pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
       {/* LEFT PANEL: Dual-Bank Architecture & Cell Matrix */}
       <motion.aside
         initial={{ opacity: 0, x: -24 }}
@@ -40,7 +40,7 @@ export default function BatteryHUD({
         </div>
 
         {/* Dual Bank Allocation Cards */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="rounded-xl border border-emerald-200/90 bg-white/85 p-3">
             <div className="text-[10px] font-bold uppercase text-emerald-600">Bank Alpha</div>
             <div className="text-xs font-extrabold text-slate-900">Main Traction</div>

@@ -40,6 +40,7 @@ export default function SpatialCanvas({
         <Canvas
           shadows
           dpr={[1, 2]}
+          style={{ touchAction: 'none' }}
           camera={{ position: [0, 12.5, 16.5], fov: 42, near: 0.1, far: 120 }}
           gl={{ antialias: true, powerPreference: 'high-performance' }}
           onCreated={() => {

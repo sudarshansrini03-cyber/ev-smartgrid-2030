@@ -12,7 +12,7 @@ export default function DashboardHUD({
   aiLoading,
 }) {
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
+    <div className="hud-layout pointer-events-none fixed inset-x-4 bottom-20 top-20 z-10 flex flex-col justify-between gap-3 lg:bottom-4 lg:flex-row lg:items-start">
       {/* LEFT GLASS PANEL: KPIs + Energy Levels */}
       <motion.aside
         initial={{ opacity: 0, x: -24 }}
@@ -36,7 +36,7 @@ export default function DashboardHUD({
         </div>
 
         {/* 4 Live KPI Stat Cards */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 shadow-sm">
             <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <span>EVs Connected</span>

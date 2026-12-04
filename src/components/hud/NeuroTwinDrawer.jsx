@@ -934,7 +934,7 @@ export default function NeuroTwinDrawer({
                 ease: [0.4, 0, 1, 1],
               },
             }}
-            className="fixed bottom-20 right-4 z-50 flex h-[min(620px,calc(100vh-6rem))] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#090D16]/[0.95] text-slate-100 shadow-2xl backdrop-blur-2xl sm:w-[460px] lg:bottom-6 lg:right-6 lg:h-[min(620px,calc(100vh-3rem))]"
+            className="neuro-drawer fixed bottom-20 right-4 z-50 flex h-[min(620px,calc(100vh-6rem))] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#090D16]/[0.95] text-slate-100 shadow-2xl backdrop-blur-2xl sm:w-[460px] lg:bottom-6 lg:right-6 lg:h-[min(620px,calc(100vh-3rem))]"
           >
             {/* Minimalist Gemini-Style Top Header */}
             <div className="flex items-center justify-between border-b border-slate-800/70 px-3.5 py-2.5">

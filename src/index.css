@@ -11,10 +11,65 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overflow-x: hidden;
     background-color: #f8fafc;
     color: #0f172a;
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+}
+
+@media (max-width: 767px) {
+  button,
+  [role='tab'] {
+    min-height: 40px;
+    touch-action: manipulation;
+  }
+
+  input:not([type='range']),
+  select {
+    min-height: 40px;
+  }
+
+  .hud-layout {
+    top: auto;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
+    height: min(42dvh, 360px);
+    justify-content: flex-end;
+  }
+
+  .neuro-drawer {
+    top: auto;
+    right: 12px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    height: min(
+      620px,
+      calc(100dvh - 8.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+    );
+  }
+
+  .hud-layout > aside {
+    min-height: 0;
+    max-height: 100%;
+    width: 100%;
+    flex: 0 1 auto;
+  }
+
+  .hud-layout-split {
+    gap: 8px;
+  }
+
+  .hud-layout-split > aside {
+    max-height: calc(50% - 4px);
+    flex: 1 1 0;
+  }
+
+  input[type='range'].studio-slider {
+    height: 28px;
   }
 }
 
