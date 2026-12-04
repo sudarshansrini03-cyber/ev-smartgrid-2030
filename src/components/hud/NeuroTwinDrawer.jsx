@@ -21,6 +21,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { NAV_TABS } from '../../data/initialData';
+import { supabase } from '../../lib/supabase';
 
 const STORAGE_KEY = 'neuro_twin_threads_v1';
 const MEMORIES_STORAGE_KEY = 'neuro_twin_memories';
@@ -103,6 +104,23 @@ function loadThreads() {
   } catch {
     return [];
   }
+}
+
+function removeImagePayloads(value) {
+  if (typeof value === 'string') {
+    return /^data:image\/[^;]+;base64,/i.test(value) ? '[image omitted]' : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(removeImagePayloads);
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !/(base64|data.?url)/i.test(key))
+        .map(([key, item]) => [key, removeImagePayloads(item)])
+    );
+  }
+  return value;
 }
 
 function loadMemories() {
@@ -330,6 +348,7 @@ export default function NeuroTwinDrawer({
     const saved = loadThreads();
     return saved.length > 0 ? saved : [createEmptyThread()];
   });
+  const [threadsLoaded, setThreadsLoaded] = useState(false);
   const [activeThreadId, setActiveThreadId] = useState(() => {
     const saved = loadThreads();
     return saved.length > 0 ? saved[0].id : null;
@@ -361,10 +380,62 @@ export default function NeuroTwinDrawer({
   );
 
   useEffect(() => {
-    if (!activeThreadId && threads[0]) {
+    if (!activeThreadId && threadsLoaded && threads[0]) {
       setActiveThreadId(threads[0].id);
     }
-  }, [activeThreadId, threads]);
+  }, [activeThreadId, threads, threadsLoaded]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadRemoteThreads = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('neurotwin_threads')
+          .select('id, title, messages, updated_at')
+          .order('updated_at', { ascending: false });
+
+        if (error) throw error;
+        if (cancelled) return;
+
+        const remoteThreads = data.map((thread) => ({
+          id: thread.id,
+          title: thread.title,
+          messages: Array.isArray(thread.messages)
+            ? removeImagePayloads(thread.messages)
+            : [],
+          updatedAt: thread.updated_at,
+        }));
+
+        setThreads((prev) => {
+          const merged = new Map(prev.map((thread) => [thread.id, thread]));
+          for (const remoteThread of remoteThreads) {
+            const localThread = merged.get(remoteThread.id);
+            if (
+              !localThread ||
+              Date.parse(remoteThread.updatedAt) > Date.parse(localThread.updatedAt)
+            ) {
+              merged.set(remoteThread.id, remoteThread);
+            }
+          }
+          return [...merged.values()].sort(
+            (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
+          );
+        });
+        setThreadsLoaded(true);
+      } catch (error) {
+        if (!cancelled) {
+          onShowToast?.(`Unable to load Neuro Twin conversations: ${error.message}`, 'error');
+          setThreadsLoaded(true);
+        }
+      }
+    };
+
+    loadRemoteThreads();
+    return () => {
+      cancelled = true;
+    };
+  }, [onShowToast]);
 
   useEffect(() => {
     try {
@@ -376,6 +447,33 @@ export default function NeuroTwinDrawer({
       // Ignore quota errors
     }
   }, [threads, activeThread?.id]);
+
+  useEffect(() => {
+    if (!threadsLoaded) return undefined;
+
+    const nonEmptyOrCurrent = threads.filter(
+      (thread) => thread.messages.length > 0 || thread.id === activeThread?.id
+    );
+    const timeout = setTimeout(async () => {
+      try {
+        const { error } = await supabase.from('neurotwin_threads').upsert(
+          nonEmptyOrCurrent.map((thread) => ({
+            id: thread.id,
+            title: thread.title,
+            messages: removeImagePayloads(thread.messages),
+            updated_at: thread.updatedAt,
+          })),
+          { onConflict: 'id' }
+        );
+
+        if (error) throw error;
+      } catch (error) {
+        onShowToast?.(`Unable to save Neuro Twin conversations: ${error.message}`, 'error');
+      }
+    }, 500);
+
+    return () => clearTimeout(timeout);
+  }, [threads, threadsLoaded, activeThread?.id, onShowToast]);
 
   useEffect(() => {
     try {

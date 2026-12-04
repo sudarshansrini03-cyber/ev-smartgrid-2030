@@ -19,6 +19,7 @@ export default function SellChargeHUD({
     errorMsg,
     history,
     calculating,
+    confirming,
   } = p2pState;
 
   const seller = vehicles[sellerIdx] || vehicles[0];
@@ -211,10 +212,11 @@ export default function SellChargeHUD({
 
             <button
               onClick={onConfirm}
-              className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600"
+              disabled={confirming}
+              className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600 disabled:cursor-wait disabled:opacity-60"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Confirm Transfer
+              {confirming ? 'Saving Transfer…' : 'Confirm Transfer'}
             </button>
           </div>
         ) : (

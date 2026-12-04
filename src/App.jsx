@@ -12,6 +12,7 @@ import ChargingHUD from './components/hud/panels/ChargingHUD';
 import EnergyHUD from './components/hud/panels/EnergyHUD';
 import BatteryHUD from './components/hud/panels/BatteryHUD';
 import SellChargeHUD from './components/hud/panels/SellChargeHUD';
+import { supabase } from './lib/supabase';
 import {
   CHARGING_STATIONS_OPTIONS,
   INITIAL_EVS,
@@ -113,8 +114,10 @@ export default function App() {
     errorMsg: '',
     history: [],
     calculating: false,
+    confirming: false,
   });
   const [transferPulseKey, setTransferPulseKey] = useState(0);
+  const p2pConfirmInFlightRef = useRef(false);
 
   // Toast helper
   const addToast = useCallback((message, type = 'success') => {
@@ -124,6 +127,54 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3800);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTransferHistory = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('smartgrid_p2p_transactions')
+          .select('id, seller_name, buyer_name, energy_kwh, price_per_kwh, total_amount, created_at')
+          .order('created_at', { ascending: false })
+          .limit(20);
+
+        if (error) throw error;
+        if (cancelled) return;
+
+        const history = data.map((transaction) => ({
+          id: String(transaction.id),
+          sellerId: transaction.seller_name,
+          buyerId: transaction.buyer_name,
+          kwh: Number(transaction.energy_kwh),
+          price: Number(transaction.price_per_kwh),
+          total: Number(transaction.total_amount),
+          time: new Date(transaction.created_at).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        }));
+        const loadedIds = new Set(history.map((transaction) => transaction.id));
+
+        setP2pState((prev) => ({
+          ...prev,
+          history: [
+            ...history,
+            ...prev.history.filter((transaction) => !loadedIds.has(transaction.id)),
+          ],
+        }));
+      } catch (error) {
+        if (!cancelled) {
+          addToast(`Unable to load P2P transfer history: ${error.message}`, 'error');
+        }
+      }
+    };
+
+    loadTransferHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [addToast]);
 
   // Tab switch handler (resets custom camera focus)
   const handleSelectTab = useCallback((tabId) => {
@@ -656,52 +707,78 @@ export default function App() {
     addToast(`Transfer calculated: ${kWh} kWh from ${seller.id} → ${buyer.id}`);
   };
 
-  const handleConfirmP2PTransfer = () => {
+  const handleConfirmP2PTransfer = async () => {
     const { summary } = p2pState;
-    if (!summary) return;
+    if (!summary || p2pConfirmInFlightRef.current) return;
+    p2pConfirmInFlightRef.current = true;
+    setP2pState((prev) => ({ ...prev, confirming: true, errorMsg: '' }));
 
-    setVehicles((prev) =>
-      prev.map((ev, idx) => {
-        if (idx === summary.sellerIdx) {
-          return {
-            ...ev,
-            soc: summary.seller_soc_after,
-            range: Math.round(summary.seller_soc_after * 3.4),
-          };
-        }
-        if (idx === summary.buyerIdx) {
-          return {
-            ...ev,
-            soc: summary.buyer_soc_after,
-            range: Math.round(summary.buyer_soc_after * 3.4),
-          };
-        }
-        return ev;
-      })
-    );
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const historyEntry = {
+      id,
+      sellerId: summary.seller_id,
+      buyerId: summary.buyer_id,
+      kwh: summary.energy_kwh,
+      price: summary.price_per_kwh,
+      total: summary.buyer_total,
+      time: new Date(createdAt).toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
 
-    const time = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-    setP2pState((prev) => ({
-      ...prev,
-      summary: null,
-      history: [
-        {
-          id: `${Date.now()}`,
-          sellerId: summary.seller_id,
-          buyerId: summary.buyer_id,
-          kwh: summary.energy_kwh,
-          price: summary.price_per_kwh,
-          total: summary.buyer_total,
-          time,
-        },
-        ...prev.history,
-      ],
-    }));
+    try {
+      const { error } = await supabase.from('smartgrid_p2p_transactions').insert({
+        id,
+        seller_name: summary.seller_id,
+        buyer_name: summary.buyer_id,
+        energy_kwh: summary.energy_kwh,
+        price_per_kwh: summary.price_per_kwh,
+        total_amount: summary.buyer_total,
+        created_at: createdAt,
+      });
 
-    setTransferPulseKey((k) => k + 1);
-    addToast(
-      `Transfer confirmed! ${summary.energy_kwh.toFixed(2)} kWh sent · Buyer paid ₹${summary.buyer_total.toFixed(2)}`
-    );
+      if (error) throw error;
+
+      setVehicles((prev) =>
+        prev.map((ev, idx) => {
+          if (idx === summary.sellerIdx) {
+            return {
+              ...ev,
+              soc: summary.seller_soc_after,
+              range: Math.round(summary.seller_soc_after * 3.4),
+            };
+          }
+          if (idx === summary.buyerIdx) {
+            return {
+              ...ev,
+              soc: summary.buyer_soc_after,
+              range: Math.round(summary.buyer_soc_after * 3.4),
+            };
+          }
+          return ev;
+        })
+      );
+
+      setP2pState((prev) => ({
+        ...prev,
+        summary: null,
+        history: [historyEntry, ...prev.history],
+      }));
+
+      setTransferPulseKey((k) => k + 1);
+      addToast(
+        `Transfer confirmed! ${summary.energy_kwh.toFixed(2)} kWh sent · Buyer paid ₹${summary.buyer_total.toFixed(2)}`
+      );
+    } catch (error) {
+      const message = `Unable to save P2P transfer: ${error.message}`;
+      setP2pState((prev) => ({ ...prev, errorMsg: message }));
+      addToast(message, 'error');
+    } finally {
+      p2pConfirmInFlightRef.current = false;
+      setP2pState((prev) => ({ ...prev, confirming: false }));
+    }
   };
 
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0];
